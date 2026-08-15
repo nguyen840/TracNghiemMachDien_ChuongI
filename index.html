@@ -400,12 +400,46 @@ const QUESTIONS = [
    STATE
    ============================================================ */
 let studentInfo = { hoTen:"", lop:"" };
+let sessionQuestions = [];       // bản câu hỏi + đáp án đã trộn ngẫu nhiên cho phiên làm bài này
 let answers = new Array(QUESTIONS.length).fill(null);
 let currentQ = 0;
 let timeRemaining = TIME_LIMIT_SECONDS;
 let timerInterval = null;
 let startTimestamp = null;
 let submitted = false;
+
+/* ============================================================
+   TRỘN NGẪU NHIÊN (Fisher–Yates) — mỗi sinh viên nhận một bộ
+   thứ tự câu hỏi và thứ tự đáp án khác nhau, đáp án đúng không
+   còn cố định ở vị trí A.
+   ============================================================ */
+function shuffleArray(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildSessionQuestions(){
+  // 1) Trộn thứ tự các câu hỏi, giữ lại vị trí gốc để tra cứu sau này
+  const shuffledQuestions = shuffleArray(
+    QUESTIONS.map((item, idx) => ({ ...item, originalIndex: idx }))
+  );
+  // 2) Với mỗi câu, trộn thứ tự 4 đáp án và tính lại vị trí đáp án đúng
+  return shuffledQuestions.map(item => {
+    const optionOrder = shuffleArray(item.options.map((_, i) => i)); // ví dụ [2,0,3,1]
+    const newOptions = optionOrder.map(i => item.options[i]);
+    const newCorrect = optionOrder.indexOf(item.correct);
+    return {
+      q: item.q,
+      options: newOptions,
+      correct: newCorrect,
+      originalIndex: item.originalIndex
+    };
+  });
+}
 
 /* ============================================================
    ELEMENTS
@@ -427,7 +461,7 @@ const btnFinish = document.getElementById('btnFinish');
    ============================================================ */
 function buildLedStrip(){
   ledStrip.innerHTML = "";
-  QUESTIONS.forEach((_, i) => {
+  sessionQuestions.forEach((_, i) => {
     const led = document.createElement('div');
     led.className = 'led';
     led.dataset.index = i;
@@ -449,8 +483,8 @@ function refreshLedStrip(){
    RENDER QUESTION
    ============================================================ */
 function renderQuestion(){
-  const item = QUESTIONS[currentQ];
-  qIndexLabel.textContent = `CÂU ${currentQ+1} / ${QUESTIONS.length}`;
+  const item = sessionQuestions[currentQ];
+  qIndexLabel.textContent = `CÂU ${currentQ+1} / ${sessionQuestions.length}`;
   qText.textContent = item.q;
   qOptions.innerHTML = "";
   const tags = ['A','B','C','D'];
@@ -469,7 +503,7 @@ function renderQuestion(){
   btnPrev.disabled = currentQ === 0;
   btnPrev.style.opacity = currentQ === 0 ? .4 : 1;
 
-  const isLast = currentQ === QUESTIONS.length - 1;
+  const isLast = currentQ === sessionQuestions.length - 1;
   btnNext.classList.toggle('hidden', isLast);
   btnFinish.classList.toggle('hidden', !isLast);
 
@@ -477,7 +511,7 @@ function renderQuestion(){
 }
 
 btnPrev.addEventListener('click', () => { if(currentQ>0){ currentQ--; renderQuestion(); } });
-btnNext.addEventListener('click', () => { if(currentQ<QUESTIONS.length-1){ currentQ++; renderQuestion(); } });
+btnNext.addEventListener('click', () => { if(currentQ<sessionQuestions.length-1){ currentQ++; renderQuestion(); } });
 btnFinish.addEventListener('click', () => {
   const unanswered = answers.filter(a => a === null).length;
   if (unanswered > 0) {
@@ -523,6 +557,10 @@ document.getElementById('btnStart').addEventListener('click', () => {
   if (!valid) return;
 
   studentInfo = { hoTen, lop };
+  sessionQuestions = buildSessionQuestions();   // trộn câu hỏi + đáp án riêng cho lượt làm bài này
+  answers = new Array(sessionQuestions.length).fill(null);
+  currentQ = 0;
+
   screenInfo.classList.add('hidden');
   screenQuiz.classList.remove('hidden');
   buildLedStrip();
@@ -539,18 +577,19 @@ function finishQuiz(autoSubmitted){
   clearInterval(timerInterval);
 
   let correctCount = 0;
-  const detail = QUESTIONS.map((item, i) => {
+  const detail = sessionQuestions.map((item, i) => {
     const isCorrect = answers[i] === item.correct;
     if (isCorrect) correctCount++;
     return {
-      cau: i+1,
+      cau: i+1,                              // thứ tự câu hỏi mà sinh viên này nhìn thấy (đã trộn)
+      cauGocSoThuTu: item.originalIndex+1,    // số thứ tự câu trong ngân hàng đề gốc
       dapAnChon: answers[i] === null ? "(bỏ trống)" : ['A','B','C','D'][answers[i]],
       dapAnDung: ['A','B','C','D'][item.correct],
       dung: isCorrect
     };
   });
-  const wrongCount = QUESTIONS.length - correctCount;
-  const score10 = Math.round((correctCount / QUESTIONS.length) * 10 * 100) / 100;
+  const wrongCount = sessionQuestions.length - correctCount;
+  const score10 = Math.round((correctCount / sessionQuestions.length) * 10 * 100) / 100;
   const elapsedSec = Math.round((Date.now() - startTimestamp)/1000);
 
   screenQuiz.classList.add('hidden');
@@ -569,7 +608,7 @@ function finishQuiz(autoSubmitted){
     diem: score10,
     soCauDung: correctCount,
     soCauSai: wrongCount,
-    tongSoCau: QUESTIONS.length,
+    tongSoCau: sessionQuestions.length,
     thoiGianLam: elapsedSec,
     nopTuDong: !!autoSubmitted,
     chiTiet: detail
@@ -583,7 +622,7 @@ function renderReview(detail){
     const div = document.createElement('div');
     div.className = 'review-item ' + (d.dung ? 'right' : 'wrong');
     div.innerHTML = `
-      <div class="review-q">Câu ${d.cau}. ${QUESTIONS[i].q}</div>
+      <div class="review-q">Câu ${d.cau}. ${sessionQuestions[i].q}</div>
       <div class="review-a">Bạn chọn: <b>${d.dapAnChon}</b> &nbsp;·&nbsp; Đáp án đúng: <b>${d.dapAnDung}</b> &nbsp;·&nbsp; ${d.dung ? '✅ Đúng' : '❌ Sai'}</div>
     `;
     wrap.appendChild(div);
