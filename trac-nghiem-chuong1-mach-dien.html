@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Trắc nghiệm Chương 1 · Mạch điện một chiều</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c1a26;
+    --bg-panel:#12222f;
+    --bg-panel-2:#0f1e2a;
+    --grid-line:rgba(227,168,87,0.07);
+    --board-line:rgba(227,168,87,0.16);
+    --copper:#e3a857;
+    --copper-dim:#8a6a3c;
+    --cyan:#4fd1c5;
+    --cyan-dim:#2c6863;
+    --error:#e2585b;
+    --error-dim:#7a3436;
+    --text:#eef3f7;
+    --text-muted:#8fa2b3;
+    --text-faint:#5d7180;
+    --radius:14px;
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0/38px 38px,
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0/38px 38px,
+      radial-gradient(ellipse at 20% -10%, #17324a 0%, transparent 55%),
+      radial-gradient(ellipse at 100% 110%, #142a1f 0%, transparent 45%),
+      var(--bg);
+    min-height:100vh;
+    font-family:var(--font-body);
+    color:var(--text);
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 60px;
+  }
+  .wrap{width:100%;max-width:760px;}
+
+  /* ===== Header / silkscreen label ===== */
+  .board-header{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:18px;flex-wrap:wrap;gap:10px;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;letter-spacing:.14em;
+    color:var(--copper);text-transform:uppercase;
+    display:flex;align-items:center;gap:8px;
+  }
+  .eyebrow::before{
+    content:"";width:7px;height:7px;border-radius:50%;
+    background:var(--cyan);box-shadow:0 0 8px var(--cyan);
+    display:inline-block;
+  }
+  .timer{
+    font-family:var(--font-mono);
+    font-size:20px;font-weight:600;letter-spacing:.05em;
+    background:var(--bg-panel-2);
+    border:1px solid var(--board-line);
+    border-radius:8px;
+    padding:6px 14px;
+    color:var(--cyan);
+    min-width:96px;text-align:center;
+  }
+  .timer.warn{color:var(--error);border-color:var(--error-dim);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+  h1.title{
+    font-family:var(--font-display);
+    font-size:26px;font-weight:700;
+    margin:2px 0 22px;
+    letter-spacing:-0.01em;
+  }
+  h1.title span{color:var(--copper);}
+
+  /* ===== LED progress strip ===== */
+  .led-strip{
+    display:flex;flex-wrap:wrap;gap:6px;
+    padding:14px;margin-bottom:22px;
+    background:var(--bg-panel-2);
+    border:1px solid var(--board-line);
+    border-radius:10px;
+  }
+  .led{
+    width:16px;height:16px;border-radius:50%;
+    border:1.5px solid var(--copper-dim);
+    background:transparent;
+    transition:all .2s ease;
+    flex-shrink:0;
+    cursor:pointer;
+  }
+  .led.answered{background:var(--copper);border-color:var(--copper);box-shadow:0 0 6px rgba(227,168,87,.5);}
+  .led.current{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(79,209,197,.18);}
+  .led.flag{border-color:var(--error);}
+
+  /* ===== Panels ===== */
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--board-line);
+    border-radius:var(--radius);
+    padding:32px;
+    position:relative;
+  }
+  .panel::before{
+    content:"";position:absolute;top:14px;right:16px;
+    font-family:var(--font-mono);font-size:10px;color:var(--text-faint);
+  }
+
+  /* ===== Intro form ===== */
+  .lede{color:var(--text-muted);font-size:15px;line-height:1.6;margin:0 0 24px;}
+  .field{margin-bottom:18px;}
+  .field label{
+    display:block;font-family:var(--font-mono);font-size:12px;
+    letter-spacing:.06em;color:var(--copper);margin-bottom:8px;text-transform:uppercase;
+  }
+  .field input{
+    width:100%;padding:13px 14px;
+    background:var(--bg-panel-2);
+    border:1px solid var(--board-line);
+    border-radius:8px;color:var(--text);
+    font-family:var(--font-body);font-size:15px;
+    outline:none;transition:border-color .15s;
+  }
+  .field input:focus{border-color:var(--cyan);}
+  .field .err{color:var(--error);font-size:12px;margin-top:6px;display:none;font-family:var(--font-mono);}
+
+  .meta-row{
+    display:flex;gap:14px;flex-wrap:wrap;margin:24px 0 28px;
+  }
+  .meta-chip{
+    font-family:var(--font-mono);font-size:12px;color:var(--text-muted);
+    border:1px dashed var(--board-line);border-radius:8px;padding:9px 12px;
+    display:flex;align-items:center;gap:7px;
+  }
+  .meta-chip b{color:var(--text);font-weight:600;}
+
+  button{
+    font-family:var(--font-display);
+    font-weight:600;font-size:15px;
+    border:none;border-radius:9px;
+    padding:14px 26px;cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease, box-shadow .15s;
+  }
+  button:active{transform:scale(.98);}
+  .btn-primary{
+    background:linear-gradient(180deg,var(--copper),#c98a3f);
+    color:#1a1206;box-shadow:0 3px 0 #8a6a3c;
+  }
+  .btn-primary:hover{box-shadow:0 4px 10px rgba(227,168,87,.25),0 3px 0 #8a6a3c;}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;}
+  .btn-ghost{
+    background:transparent;color:var(--text-muted);
+    border:1px solid var(--board-line);
+  }
+  .btn-ghost:hover{color:var(--text);border-color:var(--copper-dim);}
+  .btn-danger{background:var(--error);color:#2a0d0e;box-shadow:0 3px 0 #8a3436;}
+
+  /* ===== Question card (resistor-styled) ===== */
+  .q-card{position:relative;padding:8px 4px 4px;}
+  .q-index{
+    font-family:var(--font-mono);color:var(--copper);
+    font-size:13px;letter-spacing:.08em;margin-bottom:10px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .q-index .lead-line{flex:1;height:1px;background:linear-gradient(90deg,var(--copper-dim),transparent);}
+  .q-text{
+    font-family:var(--font-display);font-size:19px;font-weight:600;
+    line-height:1.45;margin:0 0 22px;color:var(--text);
+  }
+  .options{display:flex;flex-direction:column;gap:10px;}
+  .opt{
+    display:flex;align-items:flex-start;gap:12px;
+    padding:14px 16px;border-radius:9px;
+    border:1px solid var(--board-line);
+    background:var(--bg-panel-2);
+    cursor:pointer;transition:border-color .12s, background .12s;
+  }
+  .opt:hover{border-color:var(--copper-dim);}
+  .opt.selected{border-color:var(--cyan);background:rgba(79,209,197,.08);}
+  .opt .tag{
+    font-family:var(--font-mono);font-weight:700;font-size:13px;
+    width:24px;height:24px;border-radius:6px;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid var(--board-line);color:var(--text-muted);flex-shrink:0;
+  }
+  .opt.selected .tag{background:var(--cyan);color:#04211f;border-color:var(--cyan);}
+  .opt .otext{font-size:14.5px;line-height:1.5;padding-top:2px;}
+
+  .nav-row{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:28px;gap:10px;flex-wrap:wrap;
+  }
+  .nav-row .left,.nav-row .right{display:flex;gap:10px;}
+
+  /* ===== Results screen ===== */
+  .gauge-wrap{display:flex;flex-direction:column;align-items:center;margin-bottom:8px;}
+  .gauge-score{
+    font-family:var(--font-mono);font-size:44px;font-weight:700;color:var(--copper);
+    margin-top:-64px;
+  }
+  .gauge-label{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;}
+
+  .stat-grid{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+    margin:26px 0;
+  }
+  .stat{
+    background:var(--bg-panel-2);border:1px solid var(--board-line);
+    border-radius:10px;padding:16px 10px;text-align:center;
+  }
+  .stat .n{font-family:var(--font-mono);font-size:26px;font-weight:700;}
+  .stat.correct .n{color:var(--cyan);}
+  .stat.wrong .n{color:var(--error);}
+  .stat .l{font-size:11px;color:var(--text-muted);margin-top:4px;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono);}
+
+  .sync-status{
+    font-family:var(--font-mono);font-size:12.5px;
+    padding:10px 14px;border-radius:8px;margin:18px 0;
+    display:flex;align-items:center;gap:8px;
+  }
+  .sync-status.ok{background:rgba(79,209,197,.08);color:var(--cyan);border:1px solid var(--cyan-dim);}
+  .sync-status.pending{background:rgba(227,168,87,.08);color:var(--copper);border:1px solid var(--copper-dim);}
+  .sync-status.fail{background:rgba(226,88,91,.08);color:var(--error);border:1px solid var(--error-dim);}
+
+  .review{margin-top:10px;}
+  .review-item{
+    border:1px solid var(--board-line);border-radius:9px;
+    padding:14px 16px;margin-bottom:8px;
+  }
+  .review-item.wrong{border-left:3px solid var(--error);}
+  .review-item.right{border-left:3px solid var(--cyan);}
+  .review-q{font-size:14px;font-weight:600;margin-bottom:6px;}
+  .review-a{font-family:var(--font-mono);font-size:12.5px;color:var(--text-muted);}
+  .review-a b{color:var(--text);}
+
+  details.review-toggle{margin-top:10px;}
+  details.review-toggle summary{
+    cursor:pointer;font-family:var(--font-mono);font-size:12.5px;
+    color:var(--text-muted);letter-spacing:.05em;text-transform:uppercase;
+    padding:6px 0;
+  }
+
+  .hidden{display:none !important;}
+  .foot-note{
+    text-align:center;color:var(--text-faint);font-size:11.5px;
+    margin-top:22px;font-family:var(--font-mono);
+  }
+
+  @media (max-width:520px){
+    .panel{padding:22px;}
+    .q-text{font-size:17px;}
+    h1.title{font-size:22px;}
+    .stat-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="board-header">
+    <div class="eyebrow">Trắc nghiệm điện tử · Môn học Mạch điện</div>
+    <div class="timer" id="timerBox">20:00</div>
+  </div>
+  <h1 class="title"><span>Chương 01</span> · Mạch điện một chiều</h1>
+
+  <!-- ============ SCREEN 0: INFO ============ -->
+  <div id="screenInfo" class="panel">
+    <p class="lede">Nhập thông tin để bắt đầu bài trắc nghiệm gồm <b>20 câu</b>, mỗi câu 4 phương án lựa chọn.
+    Thời gian làm bài <b>20 phút</b>, hệ thống sẽ tự động nộp bài khi hết giờ. Kết quả sẽ được lưu lại cùng thông tin của bạn.</p>
+
+    <div class="field">
+      <label for="hoTen">Họ và tên</label>
+      <input id="hoTen" type="text" placeholder="Nguyễn Văn A" autocomplete="off">
+      <div class="err" id="errHoTen">Vui lòng nhập họ tên.</div>
+    </div>
+    <div class="field">
+      <label for="lop">Lớp</label>
+      <input id="lop" type="text" placeholder="VD: CĐ Điện 9+ K15" autocomplete="off">
+      <div class="err" id="errLop">Vui lòng nhập lớp.</div>
+    </div>
+
+    <div class="meta-row">
+      <div class="meta-chip">🗂️ <span>Số câu: <b>20</b></span></div>
+      <div class="meta-chip">⏱️ <span>Thời gian: <b>20 phút</b></span></div>
+      <div class="meta-chip">🎯 <span>Phương án: <b>A · B · C · D</b></span></div>
+    </div>
+
+    <button class="btn-primary" id="btnStart">Bắt đầu làm bài →</button>
+  </div>
+
+  <!-- ============ SCREEN 1: QUIZ ============ -->
+  <div id="screenQuiz" class="panel hidden">
+    <div class="led-strip" id="ledStrip"></div>
+    <div class="q-card">
+      <div class="q-index"><span id="qIndexLabel">CÂU 1 / 20</span><span class="lead-line"></span></div>
+      <p class="q-text" id="qText"></p>
+      <div class="options" id="qOptions"></div>
+    </div>
+    <div class="nav-row">
+      <div class="left">
+        <button class="btn-ghost" id="btnPrev">← Câu trước</button>
+      </div>
+      <div class="right">
+        <button class="btn-ghost" id="btnNext">Câu tiếp →</button>
+        <button class="btn-primary hidden" id="btnFinish">Nộp bài</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 2: RESULT ============ -->
+  <div id="screenResult" class="panel hidden">
+    <div class="gauge-wrap">
+      <svg id="gaugeSvg" width="240" height="140" viewBox="0 0 240 140"></svg>
+      <div class="gauge-score" id="gaugeScoreText">0</div>
+      <div class="gauge-label">Điểm / 10</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat correct"><div class="n" id="statCorrect">0</div><div class="l">Câu đúng</div></div>
+      <div class="stat wrong"><div class="n" id="statWrong">0</div><div class="l">Câu sai</div></div>
+      <div class="stat"><div class="n" id="statTime">00:00</div><div class="l">Thời gian làm</div></div>
+    </div>
+
+    <div id="syncStatus" class="sync-status pending">⏳ Đang lưu kết quả vào hệ thống…</div>
+
+    <details class="review-toggle">
+      <summary>Xem chi tiết bài làm ▾</summary>
+      <div class="review" id="reviewList"></div>
+    </details>
+
+    <p class="foot-note">Cảm ơn bạn đã hoàn thành bài trắc nghiệm Chương 1 — Mạch điện một chiều.</p>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   CẤU HÌNH — dán URL Web App Google Apps Script vào đây
+   Xem hướng dẫn trong file HUONG-DAN-CAI-DAT.md
+   ============================================================ */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzVSSUU2xqo7qvfxuwoQbkYryBUXp9MIzBgLt0c8pMGA3AXN94ToZCe_2U2u95Ibmo7/exec";
+const TIME_LIMIT_SECONDS = 20 * 60; // 20 phút
+
+/* ============================================================
+   NGÂN HÀNG CÂU HỎI — CHƯƠNG 1: MẠCH ĐIỆN MỘT CHIỀU
+   ============================================================ */
+const QUESTIONS = [
+  { q:"Mạch điện là gì?",
+    options:["Tập hợp các thiết bị điện nối với nhau bằng dây dẫn tạo thành vòng kín để dòng điện chạy qua","Tập hợp các thiết bị điện độc lập, không liên kết với nhau","Chỉ gồm nguồn điện và dây dẫn nối với nhau","Chỉ gồm tải và dây dẫn nối với nhau"], correct:0 },
+  { q:"Mạch điện gồm ba phần tử cơ bản nào?",
+    options:["Nguồn điện, dây dẫn, tải","Điện trở, điện cảm, điện dung","Cầu chì, cầu dao, rơle","Nút, nhánh, vòng"], correct:0 },
+  { q:"Trong kết cấu mạch điện, \"nhánh\" được định nghĩa là gì?",
+    options:["Đoạn mạch chỉ có một dòng điện duy nhất chạy qua","Điểm tập hợp từ ba nhánh trở lên","Vòng khép kín trong mạch điện","Điểm có điện thế bằng không"], correct:0 },
+  { q:"Trong kết cấu mạch điện, \"nút\" được định nghĩa là gì?",
+    options:["Điểm tập hợp từ ba nhánh trở lên","Đoạn mạch chỉ có một dòng điện duy nhất chạy qua","Điểm có điện áp cao nhất trong mạch","Điểm nối trực tiếp giữa nguồn và tải"], correct:0 },
+  { q:"Mạch điện không phân nhánh là mạch điện:",
+    options:["Không có điểm nút nào","Có ít nhất một điểm nút","Có từ hai nguồn điện trở lên","Chỉ chứa duy nhất một điện trở"], correct:0 },
+  { q:"Chiều điện áp U(AB) được quy ước là chiều:",
+    options:["Từ điểm có điện thế cao đến điểm có điện thế thấp","Từ điểm có điện thế thấp đến điểm có điện thế cao","Luôn đi từ A đến B, không phụ thuộc điện thế","Không có quy ước cụ thể"], correct:0 },
+  { q:"Đơn vị đo cường độ dòng điện là:",
+    options:["Ampe (A)","Vôn (V)","Oát (W)","Fara (F)"], correct:0 },
+  { q:"Định luật Ohm đối với điện trở được biểu diễn bằng công thức nào?",
+    options:["u = R.i","u = L.di/dt","i = C.du/dt","p = u.i"], correct:0 },
+  { q:"Khi điện trở R = 0, hiện tượng này tương đương với:",
+    options:["Ngắn mạch","Hở mạch","Quá tải","Cộng hưởng"], correct:0 },
+  { q:"Khi điện trở R = ∞ (vô cùng), hiện tượng này tương đương với:",
+    options:["Hở mạch","Ngắn mạch","Ngắn mạch một phần","Không xác định được"], correct:0 },
+  { q:"Điện dẫn G của một điện trở được tính theo công thức:",
+    options:["G = 1/R","G = R","G = U.I","G = U/I²"], correct:0 },
+  { q:"Phần tử điện cảm L đặc trưng cho hiện tượng nào?",
+    options:["Tích phóng năng lượng từ trường","Tiêu tán năng lượng điện từ","Tích phóng năng lượng điện trường","Chuyển hóa điện năng thành cơ năng"], correct:0 },
+  { q:"Đơn vị đo của điện cảm L là:",
+    options:["Henry (H)","Fara (F)","Ohm (Ω)","Simen (S)"], correct:0 },
+  { q:"Phần tử điện dung C đặc trưng cho hiện tượng nào?",
+    options:["Tích phóng năng lượng điện trường","Tích phóng năng lượng từ trường","Tiêu tán năng lượng điện từ","Phát ra điện năng"], correct:0 },
+  { q:"Quan hệ giữa điện tích tích lũy trên tụ điện và điện áp giữa hai cực được biểu diễn bằng:",
+    options:["q = C.u","q = L.i","q = R.i","q = u/i"], correct:0 },
+  { q:"Nguồn điện áp độc lập có đặc điểm gì?",
+    options:["Điện áp của nó không phụ thuộc vào giá trị dòng điện cung cấp từ nguồn","Dòng điện của nó không phụ thuộc vào điện áp trên hai cực nguồn","Cả điện áp và dòng điện đều thay đổi tự do theo tải","Luôn có giá trị điện áp bằng không"], correct:0 },
+  { q:"Định luật Kirchhoff 1 phát biểu:",
+    options:["Tổng đại số các dòng điện tại một nút bằng không","Tổng đại số các điện áp trong một vòng kín bằng không","Tổng dòng điện trong mạch song song bằng dòng điện nhánh lớn nhất","Tổng điện áp bằng công suất chia cho dòng điện"], correct:0 },
+  { q:"Định luật Kirchhoff 2 phát biểu:",
+    options:["Tổng đại số các điện áp trong một vòng kín bằng không","Tổng đại số các dòng điện tại một nút bằng không","Tổng điện trở trong mạch nối tiếp bằng điện trở nhỏ nhất","Điện áp luôn tỉ lệ nghịch với dòng điện"], correct:0 },
+  { q:"Trong mạch các điện trở mắc nối tiếp, đại lượng nào có giá trị như nhau qua tất cả các điện trở?",
+    options:["Dòng điện","Điện áp","Điện trở","Công suất"], correct:0 },
+  { q:"Trong mạch các điện trở mắc song song, đại lượng nào có giá trị như nhau trên tất cả các nhánh?",
+    options:["Điện áp","Dòng điện","Điện trở","Công suất tổng"], correct:0 },
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let studentInfo = { hoTen:"", lop:"" };
+let answers = new Array(QUESTIONS.length).fill(null);
+let currentQ = 0;
+let timeRemaining = TIME_LIMIT_SECONDS;
+let timerInterval = null;
+let startTimestamp = null;
+let submitted = false;
+
+/* ============================================================
+   ELEMENTS
+   ============================================================ */
+const screenInfo = document.getElementById('screenInfo');
+const screenQuiz = document.getElementById('screenQuiz');
+const screenResult = document.getElementById('screenResult');
+const timerBox = document.getElementById('timerBox');
+const ledStrip = document.getElementById('ledStrip');
+const qIndexLabel = document.getElementById('qIndexLabel');
+const qText = document.getElementById('qText');
+const qOptions = document.getElementById('qOptions');
+const btnPrev = document.getElementById('btnPrev');
+const btnNext = document.getElementById('btnNext');
+const btnFinish = document.getElementById('btnFinish');
+
+/* ============================================================
+   INIT LED STRIP
+   ============================================================ */
+function buildLedStrip(){
+  ledStrip.innerHTML = "";
+  QUESTIONS.forEach((_, i) => {
+    const led = document.createElement('div');
+    led.className = 'led';
+    led.dataset.index = i;
+    led.title = "Câu " + (i+1);
+    led.addEventListener('click', () => { currentQ = i; renderQuestion(); });
+    ledStrip.appendChild(led);
+  });
+}
+
+function refreshLedStrip(){
+  const leds = ledStrip.querySelectorAll('.led');
+  leds.forEach((led, i) => {
+    led.classList.toggle('answered', answers[i] !== null);
+    led.classList.toggle('current', i === currentQ);
+  });
+}
+
+/* ============================================================
+   RENDER QUESTION
+   ============================================================ */
+function renderQuestion(){
+  const item = QUESTIONS[currentQ];
+  qIndexLabel.textContent = `CÂU ${currentQ+1} / ${QUESTIONS.length}`;
+  qText.textContent = item.q;
+  qOptions.innerHTML = "";
+  const tags = ['A','B','C','D'];
+  item.options.forEach((opt, i) => {
+    const div = document.createElement('div');
+    div.className = 'opt' + (answers[currentQ] === i ? ' selected' : '');
+    div.innerHTML = `<span class="tag">${tags[i]}</span><span class="otext">${opt}</span>`;
+    div.addEventListener('click', () => {
+      answers[currentQ] = i;
+      renderQuestion();
+      refreshLedStrip();
+    });
+    qOptions.appendChild(div);
+  });
+
+  btnPrev.disabled = currentQ === 0;
+  btnPrev.style.opacity = currentQ === 0 ? .4 : 1;
+
+  const isLast = currentQ === QUESTIONS.length - 1;
+  btnNext.classList.toggle('hidden', isLast);
+  btnFinish.classList.toggle('hidden', !isLast);
+
+  refreshLedStrip();
+}
+
+btnPrev.addEventListener('click', () => { if(currentQ>0){ currentQ--; renderQuestion(); } });
+btnNext.addEventListener('click', () => { if(currentQ<QUESTIONS.length-1){ currentQ++; renderQuestion(); } });
+btnFinish.addEventListener('click', () => {
+  const unanswered = answers.filter(a => a === null).length;
+  if (unanswered > 0) {
+    const ok = confirm(`Bạn còn ${unanswered} câu chưa trả lời. Bạn có chắc muốn nộp bài không?`);
+    if (!ok) return;
+  }
+  finishQuiz();
+});
+
+/* ============================================================
+   TIMER
+   ============================================================ */
+function formatTime(sec){
+  const m = Math.floor(sec/60).toString().padStart(2,'0');
+  const s = Math.floor(sec%60).toString().padStart(2,'0');
+  return `${m}:${s}`;
+}
+
+function startTimer(){
+  startTimestamp = Date.now();
+  timerInterval = setInterval(() => {
+    timeRemaining--;
+    timerBox.textContent = formatTime(Math.max(timeRemaining,0));
+    timerBox.classList.toggle('warn', timeRemaining <= 120);
+    if (timeRemaining <= 0) {
+      clearInterval(timerInterval);
+      finishQuiz(true);
+    }
+  }, 1000);
+}
+
+/* ============================================================
+   START QUIZ
+   ============================================================ */
+document.getElementById('btnStart').addEventListener('click', () => {
+  const hoTen = document.getElementById('hoTen').value.trim();
+  const lop = document.getElementById('lop').value.trim();
+  let valid = true;
+  document.getElementById('errHoTen').style.display = 'none';
+  document.getElementById('errLop').style.display = 'none';
+  if (!hoTen) { document.getElementById('errHoTen').style.display = 'block'; valid = false; }
+  if (!lop) { document.getElementById('errLop').style.display = 'block'; valid = false; }
+  if (!valid) return;
+
+  studentInfo = { hoTen, lop };
+  screenInfo.classList.add('hidden');
+  screenQuiz.classList.remove('hidden');
+  buildLedStrip();
+  renderQuestion();
+  startTimer();
+});
+
+/* ============================================================
+   FINISH / SCORE
+   ============================================================ */
+function finishQuiz(autoSubmitted){
+  if (submitted) return;
+  submitted = true;
+  clearInterval(timerInterval);
+
+  let correctCount = 0;
+  const detail = QUESTIONS.map((item, i) => {
+    const isCorrect = answers[i] === item.correct;
+    if (isCorrect) correctCount++;
+    return {
+      cau: i+1,
+      dapAnChon: answers[i] === null ? "(bỏ trống)" : ['A','B','C','D'][answers[i]],
+      dapAnDung: ['A','B','C','D'][item.correct],
+      dung: isCorrect
+    };
+  });
+  const wrongCount = QUESTIONS.length - correctCount;
+  const score10 = Math.round((correctCount / QUESTIONS.length) * 10 * 100) / 100;
+  const elapsedSec = Math.round((Date.now() - startTimestamp)/1000);
+
+  screenQuiz.classList.add('hidden');
+  screenResult.classList.remove('hidden');
+
+  document.getElementById('statCorrect').textContent = correctCount;
+  document.getElementById('statWrong').textContent = wrongCount;
+  document.getElementById('statTime').textContent = formatTime(Math.min(elapsedSec, TIME_LIMIT_SECONDS));
+  document.getElementById('gaugeScoreText').textContent = score10.toFixed(2).replace(/\.?0+$/,'') || "0";
+
+  drawGauge(score10);
+  renderReview(detail);
+  sendToGoogleSheets({
+    hoTen: studentInfo.hoTen,
+    lop: studentInfo.lop,
+    diem: score10,
+    soCauDung: correctCount,
+    soCauSai: wrongCount,
+    tongSoCau: QUESTIONS.length,
+    thoiGianLam: elapsedSec,
+    nopTuDong: !!autoSubmitted,
+    chiTiet: detail
+  });
+}
+
+function renderReview(detail){
+  const wrap = document.getElementById('reviewList');
+  wrap.innerHTML = "";
+  detail.forEach((d, i) => {
+    const div = document.createElement('div');
+    div.className = 'review-item ' + (d.dung ? 'right' : 'wrong');
+    div.innerHTML = `
+      <div class="review-q">Câu ${d.cau}. ${QUESTIONS[i].q}</div>
+      <div class="review-a">Bạn chọn: <b>${d.dapAnChon}</b> &nbsp;·&nbsp; Đáp án đúng: <b>${d.dapAnDung}</b> &nbsp;·&nbsp; ${d.dung ? '✅ Đúng' : '❌ Sai'}</div>
+    `;
+    wrap.appendChild(div);
+  });
+}
+
+/* ============================================================
+   GAUGE (multimeter-style arc)
+   ============================================================ */
+function drawGauge(score10){
+  const svg = document.getElementById('gaugeSvg');
+  const pct = Math.max(0, Math.min(1, score10/10));
+  const cx=120, cy=120, r=95;
+  const startAngle = Math.PI, endAngle = 0; // semicircle top
+  const angle = startAngle - pct*(startAngle-endAngle);
+
+  function polar(cx,cy,r,ang){ return [cx + r*Math.cos(ang), cy - r*Math.sin(ang)]; }
+  const [x1,y1] = polar(cx,cy,r,startAngle);
+  const [x2,y2] = polar(cx,cy,r,endAngle);
+  const [nx,ny] = polar(cx,cy,r,angle);
+
+  const color = score10 >= 8 ? 'var(--cyan)' : score10 >= 5 ? '#e3a857' : 'var(--error)';
+
+  svg.innerHTML = `
+    <path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${nx} ${ny}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="5" fill="${color}"/>
+    <line x1="${cx}" y1="${cy}" x2="${nx*0.78 + cx*0.22}" y2="${ny*0.78 + cy*0.22}" stroke="${color}" stroke-width="3"/>
+  `;
+}
+
+/* ============================================================
+   SEND TO GOOGLE SHEETS
+   ============================================================ */
+function sendToGoogleSheets(payload){
+  const statusBox = document.getElementById('syncStatus');
+
+  if (!GAS_URL || GAS_URL.indexOf('PASTE_') === 0) {
+    statusBox.className = 'sync-status fail';
+    statusBox.textContent = '⚠️ Chưa cấu hình địa chỉ lưu trữ (GAS_URL). Kết quả chỉ hiển thị tại chỗ, chưa được lưu vào Google Sheets. Xem file HUONG-DAN-CAI-DAT.md.';
+    return;
+  }
+
+  fetch(GAS_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  }).then(() => {
+    // 'no-cors' mode luôn trả về response opaque, không đọc được nội dung -> coi như đã gửi thành công
+    statusBox.className = 'sync-status ok';
+    statusBox.textContent = '✅ Đã lưu kết quả vào hệ thống.';
+  }).catch(() => {
+    statusBox.className = 'sync-status fail';
+    statusBox.textContent = '❌ Không thể kết nối để lưu kết quả. Vui lòng chụp lại màn hình điểm số và báo giảng viên.';
+  });
+}
+
+/* Prevent accidental navigation loss */
+window.addEventListener('beforeunload', function (e) {
+  if (!submitted && screenQuiz && !screenQuiz.classList.contains('hidden')) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+timerBox.textContent = formatTime(TIME_LIMIT_SECONDS);
+</script>
+</body>
+</html>
